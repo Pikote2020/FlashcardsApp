@@ -1,4 +1,3 @@
-// Registrar Service Worker para permitir instalación y modo offline
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
@@ -13,6 +12,31 @@ let streak = 0;
 let maxStreak = 0;
 let lastUserChoice = "";
 let lastCorrectAnswer = "";
+let editFoldersMode = false;
+
+const NOTEBOOKLM_PROMPT = `Actuá como un profesor experto. A partir de los apuntes proporcionados, generá un cuestionario multiple choice en formato JSON estricto (sin texto adicional antes ni después del bloque de código).
+
+Reglas obligatorias:
+1. La respuesta correcta debe ubicarse SIEMPRE en la primera posición (índice 0) del array "opciones".
+2. Debe haber exactamente 4 opciones por pregunta.
+3. Usá exactamente esta estructura:
+
+{
+  "categoria": "NOMBRE DE LA MATERIA",
+  "titulo": "TEMA DEL APUNTE",
+  "preguntas": [
+    {
+      "pregunta": "¿Texto de la pregunta?",
+      "opciones": [
+        "Respuesta correcta aquí",
+        "Distractor 1",
+        "Distractor 2",
+        "Distractor 3"
+      ],
+      "explicacion": "Explicación breve y clara de por qué es la correcta."
+    }
+  ]
+}`;
 
 const views = {
     folders: document.getElementById('view-folders'),
@@ -24,18 +48,19 @@ const headerTitle = document.getElementById('header-title');
 const btnHome = document.getElementById('btn-home');
 
 async function init() {
-    const saved = localStorage.getItem('custom_decks');
-    const customDecks = saved ? JSON.parse(saved).map((d, idx) => ({ ...d, isCustom: true, customIndex: idx })) : [];
-
-    try {
-        const res = await fetch('mazos.json');
-        const baseDecks = await res.json();
-        allDecks = [...baseDecks, ...customDecks];
-    } catch (e) {
-        allDecks = customDecks;
+    if (!localStorage.getItem('initialized')) {
+        try {
+            const res = await fetch('mazos.json');
+            const baseDecks = await res.json();
+            localStorage.setItem('custom_decks', JSON.stringify(baseDecks));
+            localStorage.setItem('initialized', 'true');
+        } catch (e) {}
     }
+    const saved = JSON.parse(localStorage.getItem('custom_decks') || '[]');
+    allDecks = saved.map((d, idx) => ({ ...d, isCustom: true, customIndex: idx }));
     showFolders();
 }
+
 
 function switchView(viewName, title) {
     Object.values(views).forEach(v => v.classList.add('hidden'));
@@ -44,20 +69,103 @@ function switchView(viewName, title) {
     btnHome.classList.toggle('hidden', viewName === 'folders');
 }
 
+function getOrderedCategories() {
+    const rawCats = [...new Set(allDecks.map(d => d.categoria || 'General'))];
+    const savedOrder = JSON.parse(localStorage.getItem('folder_order') || '[]');
+    const ordered = savedOrder.filter(c => rawCats.includes(c));
+    const remaining = rawCats.filter(c => !ordered.includes(c));
+    return [...ordered, ...remaining];
+}
+
 function showFolders() {
     switchView('folders', 'FlashQuiz');
     const list = document.getElementById('folders-list');
     list.innerHTML = '';
 
-    const categories = [...new Set(allDecks.map(d => d.categoria || 'General'))];
-    categories.forEach(cat => {
-        const count = allDecks.filter(d => (d.categoria || 'General') === cat).length;
+    const categories = getOrderedCategories();
+    localStorage.setItem('folder_order', JSON.stringify(categories));
+
+    categories.forEach((cat, idx) => {
+        const decksInCat = allDecks.filter(d => (d.categoria || 'General') === cat);
+        const hasCustom = decksInCat.some(d => d.isCustom);
+
+        const row = document.createElement('div');
+        row.className = 'folder-row';
+
         const btn = document.createElement('button');
         btn.className = 'card-btn';
-        btn.innerHTML = `<span>📁 ${cat}</span><span class="subtitle">${count} mazos</span>`;
+        btn.innerHTML = `<span>📁 ${cat}</span><span class="subtitle">${decksInCat.length} mazos</span>`;
         btn.onclick = () => showDecks(cat);
-        list.appendChild(btn);
+        row.appendChild(btn);
+
+        if (editFoldersMode) {
+            if (idx > 0) {
+                const upBtn = document.createElement('button');
+                upBtn.className = 'icon-btn';
+                upBtn.textContent = '⬆️';
+                upBtn.onclick = () => moveCategory(idx, -1);
+                row.appendChild(upBtn);
+            }
+            if (idx < categories.length - 1) {
+                const downBtn = document.createElement('button');
+                downBtn.className = 'icon-btn';
+                downBtn.textContent = '⬇️';
+                downBtn.onclick = () => moveCategory(idx, 1);
+                row.appendChild(downBtn);
+            }
+            if (hasCustom) {
+                const renBtn = document.createElement('button');
+                renBtn.className = 'icon-btn';
+                renBtn.textContent = '✏️';
+                renBtn.onclick = () => renameCategory(cat);
+                row.appendChild(renBtn);
+
+                const delBtn = document.createElement('button');
+                delBtn.className = 'icon-btn';
+                delBtn.textContent = '🗑️';
+                delBtn.onclick = () => deleteCategory(cat);
+                row.appendChild(delBtn);
+            }
+        }
+        list.appendChild(row);
     });
+}
+
+document.getElementById('btn-edit-mode').onclick = (e) => {
+    editFoldersMode = !editFoldersMode;
+    e.target.textContent = editFoldersMode ? '✅ Listo' : '⚙️ Editar carpetas';
+    showFolders();
+};
+
+function moveCategory(index, direction) {
+    const order = getOrderedCategories();
+    const target = index + direction;
+    [order[index], order[target]] = [order[target], order[index]];
+    localStorage.setItem('folder_order', JSON.stringify(order));
+    showFolders();
+}
+
+function renameCategory(oldName) {
+    const newName = prompt(`Nuevo nombre para la carpeta "${oldName}":`, oldName);
+    if (!newName || newName.trim() === '' || newName === oldName) return;
+    
+    const saved = JSON.parse(localStorage.getItem('custom_decks') || '[]');
+    saved.forEach(d => {
+        if ((d.categoria || 'General') === oldName) d.categoria = newName.trim();
+    });
+    localStorage.setItem('custom_decks', JSON.stringify(saved));
+    
+    const order = getOrderedCategories().map(c => c === oldName ? newName.trim() : c);
+    localStorage.setItem('folder_order', JSON.stringify(order));
+    init();
+}
+
+function deleteCategory(catName) {
+    if (!confirm(`¿Borrar todos tus mazos importados de la carpeta "${catName}"?`)) return;
+    const saved = JSON.parse(localStorage.getItem('custom_decks') || '[]');
+    const filtered = saved.filter(d => (d.categoria || 'General') !== catName);
+    localStorage.setItem('custom_decks', JSON.stringify(filtered));
+    init();
 }
 
 function showDecks(category) {
@@ -68,21 +176,18 @@ function showDecks(category) {
     const filtered = allDecks.filter(d => (d.categoria || 'General') === category);
     filtered.forEach(deck => {
         const row = document.createElement('div');
-        row.style.display = 'flex';
-        row.style.gap = '8px';
+        row.className = 'folder-row';
 
         const btn = document.createElement('button');
         btn.className = 'card-btn';
-        btn.style.flex = '1';
         btn.innerHTML = `<span>📝 ${deck.titulo}</span><span class="subtitle">${deck.preguntas.length} preg.</span>`;
         btn.onclick = () => startQuiz(deck, deck.preguntas);
         row.appendChild(btn);
 
         if (deck.isCustom) {
             const delBtn = document.createElement('button');
-            delBtn.className = 'card-btn';
-            delBtn.style.padding = '18px 14px';
-            delBtn.innerHTML = '🗑️';
+            delBtn.className = 'icon-btn';
+            delBtn.textContent = '🗑️';
             delBtn.onclick = () => deleteCustomDeck(deck.customIndex, category);
             row.appendChild(delBtn);
         }
@@ -92,7 +197,7 @@ function showDecks(category) {
 }
 
 function deleteCustomDeck(customIndex, category) {
-    if (!confirm('¿Querés borrar este mazo importado?')) return;
+    if (!confirm('¿Querés borrar este mazo?')) return;
     const saved = JSON.parse(localStorage.getItem('custom_decks') || '[]');
     saved.splice(customIndex, 1);
     localStorage.setItem('custom_decks', JSON.stringify(saved));
@@ -103,7 +208,6 @@ function deleteCustomDeck(customIndex, category) {
     });
 }
 
-// Modo Mix: junta todas las preguntas y elige hasta 15 al azar
 document.getElementById('btn-mix-all').onclick = () => {
     let pool = [];
     allDecks.forEach(d => pool.push(...d.preguntas));
@@ -113,8 +217,7 @@ document.getElementById('btn-mix-all').onclick = () => {
         const j = Math.floor(Math.random() * (i + 1));
         [pool[i], pool[j]] = [pool[j], pool[i]];
     }
-    const mixDeck = { titulo: '⚡ Repaso Mix', preguntas: pool.slice(0, 15) };
-    startQuiz(mixDeck, mixDeck.preguntas);
+    startQuiz({ titulo: '⚡ Repaso Mix', preguntas: pool.slice(0, 15) }, pool.slice(0, 15));
 };
 
 function startQuiz(deck, questionsList) {
@@ -186,11 +289,8 @@ function handleAnswer(selectedBtn, isCorrect, mixedOptions, questionObj) {
 
 document.getElementById('btn-next').onclick = () => {
     currentIndex++;
-    if (currentIndex < activeQuestions.length) {
-        renderQuestion();
-    } else {
-        showResults();
-    }
+    if (currentIndex < activeQuestions.length) renderQuestion();
+    else showResults();
 };
 
 function showResults() {
@@ -208,46 +308,61 @@ function showResults() {
     }
 }
 
-// Copia al portapapeles de forma instantánea mientras el enlace <a> abre la IA sin bloqueos
 function copyPromptForAI() {
     const qText = activeQuestions[currentIndex].pregunta;
     const prompt = `Estoy estudiando y me salió esta pregunta:\n"${qText}"\n\nYo elegí: "${lastUserChoice}".\nLa respuesta correcta es: "${lastCorrectAnswer}".\n\nExplicame de forma clara, corta y con un ejemplo sencillo por qué esa es la correcta.`;
-    
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(prompt).catch(() => {});
-    }
+    if (navigator.clipboard) navigator.clipboard.writeText(prompt).catch(() => {});
     document.getElementById('copy-toast').classList.remove('hidden');
 }
 
 document.getElementById('btn-ia-chatgpt').addEventListener('click', copyPromptForAI);
 document.getElementById('btn-ia-gemini').addEventListener('click', copyPromptForAI);
 
-// Importar JSON
+function saveParsedDeck(rawText) {
+    const clean = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+    const newDeck = JSON.parse(clean);
+    const saved = JSON.parse(localStorage.getItem('custom_decks') || '[]');
+    if (Array.isArray(newDeck)) saved.push(...newDeck);
+    else saved.push(newDeck);
+    localStorage.setItem('custom_decks', JSON.stringify(saved));
+    init();
+    alert('¡Mazo guardado correctamente!');
+}
+
 document.getElementById('file-input').addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (event) => {
-        try {
-            const newDeck = JSON.parse(event.target.result);
-            const saved = JSON.parse(localStorage.getItem('custom_decks') || '[]');
-            if (Array.isArray(newDeck)) saved.push(...newDeck);
-            else saved.push(newDeck);
-            localStorage.setItem('custom_decks', JSON.stringify(saved));
-            init();
-            alert('¡Mazo importado correctamente!');
-        } catch (err) {
-            alert('Error: El archivo JSON no tiene el formato válido.');
-        }
+    reader.onload = (ev) => {
+        try { saveParsedDeck(ev.target.result); }
+        catch (err) { alert('Error: El archivo JSON no es válido.'); }
     };
     reader.readAsText(file);
 });
 
-// Exportar respaldo de todos los mazos importados
+document.getElementById('btn-open-paste').onclick = () => document.getElementById('paste-box').classList.remove('hidden');
+document.getElementById('btn-cancel-paste').onclick = () => document.getElementById('paste-box').classList.add('hidden');
+document.getElementById('btn-save-paste').onclick = () => {
+    try {
+        saveParsedDeck(document.getElementById('paste-area').value);
+        document.getElementById('paste-area').value = '';
+        document.getElementById('paste-box').classList.add('hidden');
+    } catch (err) {
+        alert('El texto pegado no tiene el formato JSON válido.');
+    }
+};
+
+document.getElementById('btn-copy-prompt').onclick = () => {
+    if (navigator.clipboard) {
+        navigator.clipboard.writeText(NOTEBOOKLM_PROMPT).then(() => {
+            alert('¡Prompt copiado! Pegalo en NotebookLM o ChatGPT junto con tus apuntes y después usá "📝 Pegar JSON".');
+        });
+    }
+};
+
 document.getElementById('btn-export').onclick = () => {
     const saved = localStorage.getItem('custom_decks');
     if (!saved || saved === '[]') return alert('Todavía no importaste ningún mazo propio para exportar.');
-    
     const blob = new Blob([saved], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
