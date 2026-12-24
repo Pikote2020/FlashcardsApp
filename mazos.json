@@ -1,0 +1,44 @@
+[
+  {
+    "categoria": "Escuela - Historia",
+    "titulo": "Revolución de Mayo",
+    "preguntas": [
+      {
+        "pregunta": "¿Qué evento europeo debilitó a la monarquía española y aceleró la Revolución de Mayo?",
+        "opciones": [
+          "La invasión de Napoleón Bonaparte a España",
+          "La Revolución Industrial en Inglaterra",
+          "La caída del Muro de Berlín",
+          "La Guerra de los Siete Años"
+        ],
+        "explicacion": "Al quedar preso el rey Fernando VII por Napoleón en 1808, los criollos argumentaron que el poder volvía al pueblo."
+      },
+      {
+        "pregunta": "¿Quién fue el presidente de la Primera Junta formada el 25 de mayo de 1810?",
+        "opciones": [
+          "Cornelio Saavedra",
+          "Mariano Moreno",
+          "Manuel Belgrano",
+          "Juan José Castelli"
+        ],
+        "explicacion": "Cornelio Saavedra era el jefe del Regimiento de Patricios y fue designado presidente."
+      }
+    ]
+  },
+  {
+    "categoria": "Finanzas",
+    "titulo": "Conceptos Básicos",
+    "preguntas": [
+      {
+        "pregunta": "¿Qué significa que un activo tenga alta liquidez?",
+        "opciones": [
+          "Que se puede convertir en dinero en efectivo rápido y sin perder valor",
+          "Que paga dividendos todos los meses",
+          "Que su precio nunca baja",
+          "Que está respaldado por oro"
+        ],
+        "explicacion": "El efectivo o una cuenta remunerada tienen liquidez inmediata, a diferencia de una propiedad."
+      }
+    ]
+  }
+]

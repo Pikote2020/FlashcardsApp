@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlashQuiz</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#121212">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h1 id="header-title">📚 Mis Carpetas</h1>
+        <button id="btn-home" class="btn-small hidden">Inicio</button>
+    </header>
+
+    <main class="container">
+        <!-- VISTA 1: CARPETAS -->
+        <section id="view-folders">
+            <div class="import-box">
+                <label for="file-input" class="btn-secondary">➕ Importar Mazo (.json)</label>
+                <input type="file" id="file-input" accept=".json" hidden>
+            </div>
+            <div id="folders-list" class="grid-list"></div>
+        </section>
+
+        <!-- VISTA 2: MAZOS -->
+        <section id="view-decks" class="hidden">
+            <div id="decks-list" class="grid-list"></div>
+        </section>
+
+        <!-- VISTA 3: QUIZ -->
+        <section id="view-quiz" class="hidden">
+            <div class="progress-bar"><div id="progress-fill"></div></div>
+            <p id="question-counter" class="subtitle"></p>
+            <h2 id="question-text"></h2>
+            
+            <div id="options-container" class="options-list"></div>
+
+            <div id="feedback-box" class="feedback hidden">
+                <p id="explanation-text"></p>
+                <div class="ia-actions">
+                    <button id="btn-ia-chatgpt" class="btn-ia">🤖 Copiar y abrir ChatGPT</button>
+                    <button id="btn-ia-gemini" class="btn-ia">✨ Copiar y abrir Gemini</button>
+                </div>
+                <button id="btn-next" class="btn-primary">Siguiente ➔</button>
+            </div>
+        </section>
+
+        <!-- VISTA 4: RESULTADOS -->
+        <section id="view-results" class="hidden">
+            <h2>¡Repaso completado!</h2>
+            <p id="score-text" class="score-big"></p>
+            <button id="btn-retry-wrong" class="btn-primary hidden" style="background: #d97706;">🔁 Repasar solo las falladas</button>
+            <button id="btn-restart" class="btn-primary">Volver a practicar todo</button>
+            <button id="btn-back-folders" class="btn-secondary" style="margin-top: 10px;">Elegir otro tema</button>
+        </section>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>
