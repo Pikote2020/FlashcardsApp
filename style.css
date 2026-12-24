@@ -56,18 +56,37 @@ textarea {
 .btn-link { background: none; border: none; color: #60a5fa; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
 
 .grid-list { display: flex; flex-direction: column; gap: 10px; }
-.folder-row { display: flex; gap: 6px; align-items: stretch; }
-
-.card-btn {
-    flex: 1; background: var(--card); border: 1px solid #334155; color: var(--text);
-    padding: 16px; border-radius: 14px; text-align: left; font-size: 1rem;
-    font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+.folder-row {
+    display: flex;
+    flex-direction: column;
+    background: var(--card);
+    border: 1px solid #334155;
+    border-radius: 14px;
+    overflow: hidden;
 }
-.card-btn:active { transform: scale(0.98); background: var(--card-hover); }
+
+.folder-row .card-btn {
+    border: none;
+    border-radius: 0;
+}
+
+.edit-bar {
+    display: flex;
+    gap: 6px;
+    padding: 8px 12px;
+    background: #162033;
+    border-top: 1px solid #334155;
+}
 
 .icon-btn {
-    background: var(--card); border: 1px solid #334155; color: var(--text);
-    padding: 0 12px; border-radius: 12px; font-size: 0.95rem; cursor: pointer;
+    flex: 1;
+    background: var(--card);
+    border: 1px solid #334155;
+    color: var(--text);
+    padding: 8px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    cursor: pointer;
 }
 
 .quiz-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }

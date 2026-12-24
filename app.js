@@ -99,33 +99,36 @@ function showFolders() {
         row.appendChild(btn);
 
         if (editFoldersMode) {
+            const editBar = document.createElement('div');
+            editBar.className = 'edit-bar';
+
             if (idx > 0) {
                 const upBtn = document.createElement('button');
                 upBtn.className = 'icon-btn';
-                upBtn.textContent = '⬆️';
+                upBtn.textContent = '⬆️ Subir';
                 upBtn.onclick = () => moveCategory(idx, -1);
-                row.appendChild(upBtn);
+                editBar.appendChild(upBtn);
             }
             if (idx < categories.length - 1) {
                 const downBtn = document.createElement('button');
                 downBtn.className = 'icon-btn';
-                downBtn.textContent = '⬇️';
+                downBtn.textContent = '⬇️ Bajar';
                 downBtn.onclick = () => moveCategory(idx, 1);
-                row.appendChild(downBtn);
+                editBar.appendChild(downBtn);
             }
-            if (hasCustom) {
-                const renBtn = document.createElement('button');
-                renBtn.className = 'icon-btn';
-                renBtn.textContent = '✏️';
-                renBtn.onclick = () => renameCategory(cat);
-                row.appendChild(renBtn);
+            const renBtn = document.createElement('button');
+            renBtn.className = 'icon-btn';
+            renBtn.textContent = '✏️ Nombre';
+            renBtn.onclick = () => renameCategory(cat);
+            editBar.appendChild(renBtn);
 
-                const delBtn = document.createElement('button');
-                delBtn.className = 'icon-btn';
-                delBtn.textContent = '🗑️';
-                delBtn.onclick = () => deleteCategory(cat);
-                row.appendChild(delBtn);
-            }
+            const delBtn = document.createElement('button');
+            delBtn.className = 'icon-btn';
+            delBtn.textContent = '🗑️';
+            delBtn.onclick = () => deleteCategory(cat);
+            editBar.appendChild(delBtn);
+
+            row.appendChild(editBar);
         }
         list.appendChild(row);
     });
