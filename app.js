@@ -1,9 +1,16 @@
+// Registrar Service Worker para permitir instalación y modo offline
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
 let allDecks = [];
 let currentDeck = null;
 let activeQuestions = [];
 let wrongQuestions = [];
 let currentIndex = 0;
 let score = 0;
+let streak = 0;
+let maxStreak = 0;
 let lastUserChoice = "";
 let lastCorrectAnswer = "";
 
@@ -38,7 +45,7 @@ function switchView(viewName, title) {
 }
 
 function showFolders() {
-    switchView('folders', '📚 Mis Carpetas');
+    switchView('folders', 'FlashQuiz');
     const list = document.getElementById('folders-list');
     list.innerHTML = '';
 
@@ -54,7 +61,7 @@ function showFolders() {
 }
 
 function showDecks(category) {
-    switchView('decks', `📁 ${category}`);
+    switchView('decks', category);
     const list = document.getElementById('decks-list');
     list.innerHTML = '';
 
@@ -96,12 +103,28 @@ function deleteCustomDeck(customIndex, category) {
     });
 }
 
+// Modo Mix: junta todas las preguntas y elige hasta 15 al azar
+document.getElementById('btn-mix-all').onclick = () => {
+    let pool = [];
+    allDecks.forEach(d => pool.push(...d.preguntas));
+    if (pool.length === 0) return alert('No hay preguntas cargadas todavía.');
+    
+    for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const mixDeck = { titulo: '⚡ Repaso Mix', preguntas: pool.slice(0, 15) };
+    startQuiz(mixDeck, mixDeck.preguntas);
+};
+
 function startQuiz(deck, questionsList) {
     currentDeck = deck;
     activeQuestions = [...questionsList];
     wrongQuestions = [];
     currentIndex = 0;
     score = 0;
+    streak = 0;
+    maxStreak = 0;
     switchView('quiz', deck.titulo);
     renderQuestion();
 }
@@ -109,7 +132,9 @@ function startQuiz(deck, questionsList) {
 function renderQuestion() {
     const q = activeQuestions[currentIndex];
     document.getElementById('feedback-box').classList.add('hidden');
+    document.getElementById('copy-toast').classList.add('hidden');
     document.getElementById('question-counter').textContent = `Pregunta ${currentIndex + 1} de ${activeQuestions.length}`;
+    document.getElementById('streak-badge').textContent = `🔥 ${streak}`;
     document.getElementById('progress-fill').style.width = `${(currentIndex / activeQuestions.length) * 100}%`;
     document.getElementById('question-text').textContent = q.pregunta;
 
@@ -146,11 +171,15 @@ function handleAnswer(selectedBtn, isCorrect, mixedOptions, questionObj) {
     lastUserChoice = selectedBtn.textContent;
     if (isCorrect) {
         score++;
+        streak++;
+        if (streak > maxStreak) maxStreak = streak;
     } else {
+        streak = 0;
         selectedBtn.classList.add('wrong');
         wrongQuestions.push(questionObj);
     }
 
+    document.getElementById('streak-badge').textContent = `🔥 ${streak}`;
     document.getElementById('explanation-text').textContent = questionObj.explicacion || "Sin explicación adicional.";
     document.getElementById('feedback-box').classList.remove('hidden');
 }
@@ -166,7 +195,8 @@ document.getElementById('btn-next').onclick = () => {
 
 function showResults() {
     switchView('results', 'Resultados');
-    document.getElementById('score-text').textContent = `${score} / ${activeQuestions.length} correctas`;
+    document.getElementById('score-text').textContent = `${score} / ${activeQuestions.length}`;
+    document.getElementById('max-streak-text').textContent = `Mejor racha seguidas: 🔥 ${maxStreak}`;
     
     const btnRetryWrong = document.getElementById('btn-retry-wrong');
     if (wrongQuestions.length > 0) {
@@ -178,18 +208,21 @@ function showResults() {
     }
 }
 
-function askExternalAI(url) {
+// Copia al portapapeles de forma instantánea mientras el enlace <a> abre la IA sin bloqueos
+function copyPromptForAI() {
     const qText = activeQuestions[currentIndex].pregunta;
     const prompt = `Estoy estudiando y me salió esta pregunta:\n"${qText}"\n\nYo elegí: "${lastUserChoice}".\nLa respuesta correcta es: "${lastCorrectAnswer}".\n\nExplicame de forma clara, corta y con un ejemplo sencillo por qué esa es la correcta.`;
     
-    navigator.clipboard.writeText(prompt).then(() => {
-        window.open(url, '_blank');
-    });
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(prompt).catch(() => {});
+    }
+    document.getElementById('copy-toast').classList.remove('hidden');
 }
 
-document.getElementById('btn-ia-chatgpt').onclick = () => askExternalAI('https://chatgpt.com');
-document.getElementById('btn-ia-gemini').onclick = () => askExternalAI('https://google.com');
+document.getElementById('btn-ia-chatgpt').addEventListener('click', copyPromptForAI);
+document.getElementById('btn-ia-gemini').addEventListener('click', copyPromptForAI);
 
+// Importar JSON
 document.getElementById('file-input').addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -198,13 +231,8 @@ document.getElementById('file-input').addEventListener('change', (e) => {
         try {
             const newDeck = JSON.parse(event.target.result);
             const saved = JSON.parse(localStorage.getItem('custom_decks') || '[]');
-            
-            if (Array.isArray(newDeck)) {
-                saved.push(...newDeck);
-            } else {
-                saved.push(newDeck);
-            }
-            
+            if (Array.isArray(newDeck)) saved.push(...newDeck);
+            else saved.push(newDeck);
             localStorage.setItem('custom_decks', JSON.stringify(saved));
             init();
             alert('¡Mazo importado correctamente!');
@@ -214,6 +242,20 @@ document.getElementById('file-input').addEventListener('change', (e) => {
     };
     reader.readAsText(file);
 });
+
+// Exportar respaldo de todos los mazos importados
+document.getElementById('btn-export').onclick = () => {
+    const saved = localStorage.getItem('custom_decks');
+    if (!saved || saved === '[]') return alert('Todavía no importaste ningún mazo propio para exportar.');
+    
+    const blob = new Blob([saved], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'mis_mazos_respaldo.json';
+    a.click();
+    URL.revokeObjectURL(url);
+};
 
 btnHome.onclick = showFolders;
 document.getElementById('btn-back-folders').onclick = showFolders;
