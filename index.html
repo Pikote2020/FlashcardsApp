@@ -2,12 +2,12 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>FlashQuiz</title>
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" href="icon-192.png">
     <link rel="apple-touch-icon" href="icon-512.png">
-    <meta name="theme-color" content="#0f172a">
+    <meta name="theme-color" content="#0b1120">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
             <img src="icon-192.png" alt="Logo" class="logo-mini">
             <h1 id="header-title">FlashQuiz</h1>
         </div>
-        <button id="btn-home" class="btn-small hidden">Inicio</button>
+        <button id="btn-home" class="btn-small hidden">⬅ Inicio</button>
     </header>
 
     <main class="container">
@@ -32,20 +32,21 @@
                 <button id="btn-export" class="btn-tool">📤 Respaldo</button>
             </div>
 
-            <!-- CAJA OCULTA PARA PEGAR JSON DIRECTO DESDE EL CELULAR -->
+            <!-- CAJA PARA PEGAR JSON -->
             <div id="paste-box" class="modal-card hidden">
-                <p class="subtitle" style="margin-bottom: 8px;">Pegá acá el código JSON que te generó NotebookLM o ChatGPT:</p>
+                <p class="subtitle" style="margin-bottom: 10px;">Pegá acá el código JSON de NotebookLM o ChatGPT:</p>
                 <textarea id="paste-area" rows="5" placeholder='{"categoria": "Biología", "titulo": "Célula", "preguntas": [...]}'></textarea>
-                <div style="display: flex; gap: 8px; margin-top: 8px;">
-                    <button id="btn-save-paste" class="btn-primary" style="margin:0;">Guardar Mazo</button>
-                    <button id="btn-cancel-paste" class="btn-small">Cancelar</button>
+                <div class="modal-actions">
+                    <button id="btn-save-paste" class="btn-primary">Guardar Mazo</button>
+                    <button id="btn-cancel-paste" class="btn-secondary">Cancelar</button>
                 </div>
             </div>
 
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                <p class="section-label" style="margin:0;">TUS CARPETAS</p>
+            <div class="section-header">
+                <p class="section-label">TUS CARPETAS</p>
                 <button id="btn-edit-mode" class="btn-link">⚙️ Editar carpetas</button>
             </div>
+            
             <div id="folders-list" class="grid-list"></div>
         </section>
 

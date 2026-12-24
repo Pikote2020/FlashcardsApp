@@ -1,4 +1,4 @@
-const CACHE_NAME = 'flashquiz-v3';
+const CACHE_NAME = 'flashquiz-v7';
 const ASSETS = [
   './',
   './index.html',
@@ -6,7 +6,6 @@ const ASSETS = [
   './app.js',
   './mazos.json',
   './manifest.json',
-  './icon.svg',
   './icon-192.png',
   './icon-512.png'
 ];
